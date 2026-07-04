@@ -1,43 +1,78 @@
 # Downshift Home Discovery
 
-A focused React discovery page for the Downshift founding engineer take-home. It intentionally stays narrow: one polished catalog surface centered on finding the right item quickly, not building a full commerce flow.
+This Vite + React app stays intentionally scoped to product discovery, not storefront mechanics. The second pass turns the catalog into a more helpful search surface: natural-language filters, predictive suggestions, forgiving ranking, visible controls, and related fallbacks when exact matches disappear.
 
-## What I Built
+## What Changed
 
-- Replaced the default Vite starter with a responsive home-goods discovery page.
-- Downloaded the provided catalog to `public/items.json` and load it client-side.
-- Added search, category chips, best-match ranking, price sorting, and product cards.
-- Normalized messy catalog fields so UI output stays clean even when source data does not.
-- Added graceful fallbacks for missing image, price, rating, description, and text formatting issues.
-- Limited initial result volume with a simple "Show 24 more" flow so a 4,000-item catalog remains scannable.
+- Added an autocomplete dropdown that updates as the user types.
+- Suggestions now come from titles, categories, brands, tags/materials, starter queries, and recent searches stored in `localStorage`.
+- Added smooth auto-scroll into the Results section after search, suggestion selection, category changes, sorting, or filter updates.
+- Added visible filters for price min/max, minimum rating, minimum reviews, and in-stock only.
+- Expanded sort options to best match, price low/high, highest rated, and most reviewed.
+- Reworked ranking so title and product-type matches lead, with tags/materials, category, brand, description, price intent, rating, reviews, and stock layered in after that.
+- Added natural-language parsing for phrases like `lamp under 100`, `lamp between 100 and 300`, `4 star lamp`, and `at least 1000 reviews`.
+- Added category mismatch handling and related-result fallbacks so the page does not dead-end when a query mostly belongs elsewhere.
+- Added broken-image fallback handling so unreliable source images resolve to neutral category placeholders instead of browser error icons.
 
-## Decisions And Why
+## How Search Ranking Works
 
-- Kept the app as a single-page browse experience because the prompt asked for product discovery, not a store.
-- Treated search quality as the main product decision. Exact title matches rank highest, then brand/category/tag matches, then broader token matches, with ratings/review depth/in-stock state used as a tie-breaker.
-- Normalized catalog text on ingest. This fixes issues like extra whitespace, all-caps titles, lowercase titles, and missing descriptions before ranking or rendering.
-- Used a restrained warm visual system with a serif display stack and simple cards so the page feels more like home-goods merchandising than a generic SaaS dashboard.
-- Chose client-side ranking/filtering because the dataset is small enough for a take-home and it keeps the implementation easy to inspect.
+The search model is heuristic and explainable:
 
-## Search Approach
+1. Query parsing removes filter language and intent words first.
+2. Remaining terms become concept groups, with light synonym expansion such as:
+   - `light` ↔ `lamp`
+   - `tray` ↔ `serving tray`
+   - `bin` ↔ `basket` / `crate`
+   - `art` ↔ `wall art`
+3. Each item is scored across title, tags, category, brand, and description.
+4. Title matches are the strongest signal, especially when all product terms appear in the title.
+5. Tags/materials are strong secondary signals.
+6. Category and brand help route the query when the title is not a direct hit.
+7. Description only nudges ranking and does not dominate.
+8. Rating, review count, and stock act as tie-breakers unless the query asks for “best”, “popular”, or “highly rated”, in which case they receive heavier weighting.
+9. “Cheap” and “budget” bias lower-priced items upward; “expensive” biases toward higher-priced items.
 
-The ranking logic:
+## How Natural-Language Filters Work
 
-1. Requires every query token to match at least one searchable field so unrelated items stay out.
-2. Gives the biggest boosts to exact title, brand, category, and tag matches.
-3. Adds smaller boosts for partial token matches in title, brand, category, tags, and description.
-4. Uses a browse score based on stock, rating, and review volume to break ties and improve default ordering when no search is active.
+The parser extracts structured filters from phrases inside the search box:
 
-## One Tradeoff
+- `under 100`, `below $100` → `maxPrice`
+- `between 100 and 300` → `minPrice` + `maxPrice`
+- `over 1000` → `minPrice`
+- `4 star lamp`, `lamp 4.5 stars` → `minRating`
+- `at least 1000 reviews`, `lamp with 1000 reviews` → `minReviews`
 
-I kept search client-side instead of building a server-backed index. That is the right tradeoff for speed and reviewability here, but for a real production catalog I would move ranking into a dedicated search layer once synonym handling, typo tolerance, and analytics mattered.
+These parsed filters combine with the visible UI filters. The app applies the stricter rule when both are present, so typed filters and visible filters stay consistent instead of competing.
 
-## Next Steps
+## How Suggestions Work
 
-- Add typo tolerance and synonym expansion for material and product-type queries.
-- Track zero-result searches and chip usage to refine ranking with real behavior.
-- Introduce lightweight detail views or saved collections once browse patterns are clear.
-- Add tests around ranking edge cases and field normalization.
+The suggestion menu appears under the search box and updates with each keystroke.
+
+Sources:
+
+- product titles
+- categories
+- brands
+- tags/materials
+- recent searches from `localStorage`
+- starter searches like `oak lamp`, `kitchen under $100`, and `lamp 4 stars`
+
+Each suggestion carries a small label like `title match`, `category`, `material`, `brand`, `recent search`, or `recommended`.
+
+## What Happens When Exact Matches Are Empty
+
+The app never stops at a dead-end empty state.
+
+- If the current category is too narrow, it keeps that chip selected and shows a message like:
+  - `No exact Outdoor matches for "oak lamp".`
+  - `Showing related results from Lighting and Office.`
+- It also offers clickable category recovery actions such as `View Lighting results` or `Clear Outdoor filter`.
+- If no exact matches exist anywhere, the app falls back to the closest related products using partial term matches, category hints, material/tag overlap, and browse quality.
+- If strict filters wipe everything out, the app explains that it is showing the nearest related products outside the strictest filter set and suggests clearing filters.
+
+## Tradeoff
+
+This version uses heuristic client-side search because it is fast, inspectable, and easy to reason about in a take-home setting. In production I would still add typo tolerance, behavioral analytics, richer synonym management, query logging, and likely a dedicated search backend once relevance tuning moved beyond explainable heuristics.
 
 ## Local Development
 
@@ -49,6 +84,6 @@ npm run dev
 ## Validation
 
 ```bash
-npm run build
 npm run lint
+npm run build
 ```
