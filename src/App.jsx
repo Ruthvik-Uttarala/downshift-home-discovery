@@ -783,7 +783,7 @@ function getSuggestions({ items, query, recentSearches }) {
 
   if (!normalizedQuery) {
     recentSearches.forEach((recent, index) => {
-      addSuggestion(recent, 'recent search', 200 - index)
+      addSuggestion(recent, 'recent', 200 - index)
     })
     starterSuggestions.forEach((suggestion, index) => {
       addSuggestion(suggestion.value, suggestion.label, 150 - index)
@@ -801,7 +801,7 @@ function getSuggestions({ items, query, recentSearches }) {
       normalizedRecent.startsWith(normalizedQuery) ||
       normalizedRecent.includes(normalizedQuery)
     ) {
-      addSuggestion(recent, 'recent search', 210 - index)
+      addSuggestion(recent, 'recent', 210 - index)
     }
   })
 
@@ -822,7 +822,7 @@ function getSuggestions({ items, query, recentSearches }) {
     const category = item.category
 
     if (containsTerm(title, normalizedQuery) || item.normalized.title.startsWith(normalizedQuery)) {
-      addSuggestion(title, 'title match', 160 + getBrowseScore(item))
+      addSuggestion(title, 'title', 160 + getBrowseScore(item))
     }
 
     if (
@@ -919,11 +919,6 @@ function App() {
   const [inStockOnly, setInStockOnly] = useState(false)
   const deferredQuery = useDeferredValue(query)
   const blurTimeoutRef = useRef(null)
-  const scrollTimeoutRef = useRef(null)
-  const resultsRef = useRef(null)
-  const interactedRef = useRef(false)
-  const forceScrollRef = useRef(false)
-  const [scrollNonce, setScrollNonce] = useState(0)
 
   useEffect(() => {
     let cancelled = false
@@ -977,31 +972,8 @@ function App() {
       if (blurTimeoutRef.current) {
         window.clearTimeout(blurTimeoutRef.current)
       }
-
-      if (scrollTimeoutRef.current) {
-        window.clearTimeout(scrollTimeoutRef.current)
-      }
     }
   }, [])
-
-  function queueResultsScroll(force = false, delay = 0) {
-    const trigger = () => {
-      interactedRef.current = true
-      forceScrollRef.current = force
-      setScrollNonce((count) => count + 1)
-    }
-
-    if (delay > 0) {
-      if (scrollTimeoutRef.current) {
-        window.clearTimeout(scrollTimeoutRef.current)
-      }
-
-      scrollTimeoutRef.current = window.setTimeout(trigger, delay)
-      return
-    }
-
-    trigger()
-  }
 
   useEffect(() => {
     setVisibleCount(RESULTS_STEP)
@@ -1015,27 +987,6 @@ function App() {
     minReviews,
     inStockOnly,
   ])
-
-  useEffect(() => {
-    if (!interactedRef.current) {
-      return
-    }
-
-    const panel = resultsRef.current
-
-    if (!panel) {
-      return
-    }
-
-    const bounds = panel.getBoundingClientRect()
-
-    if (!forceScrollRef.current && bounds.top < 120 && bounds.bottom > 240) {
-      return
-    }
-
-    panel.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    forceScrollRef.current = false
-  }, [scrollNonce])
 
   const parsedQuery = parseSearchQuery(deferredQuery)
   const effectiveFilters = buildEffectiveFilters(parsedQuery, {
@@ -1098,7 +1049,6 @@ function App() {
     setQuery(value)
     setIsSearchFocused(false)
     storeRecentSearch(value)
-    queueResultsScroll(true, 80)
   }
 
   function clearAllFilters() {
@@ -1109,7 +1059,6 @@ function App() {
     setMinRating('0')
     setMinReviews('0')
     setInStockOnly(false)
-    queueResultsScroll()
   }
 
   const queryLabel = cleanText(query)
@@ -1174,48 +1123,24 @@ function App() {
 
   return (
     <main className="page-shell">
-      <section className="hero-panel">
-        <div className="eyebrow">Downshift product discovery</div>
-        <div className="hero-copy">
-          <div>
-            <h1>Search first. Browse with help. Never dead-end.</h1>
-            <p className="lede">
-              The catalog now behaves more like a product search engine:
-              natural-language filters, suggestions, forgiving ranking, and
-              related fallbacks when exact matches run dry.
-            </p>
-          </div>
-          <div className="hero-notes">
-            <div>
-              <span className="note-value">{items.length.toLocaleString()}</span>
-              <span className="note-label">catalog items</span>
-            </div>
-            <div>
-              <span className="note-value">
-                {Object.keys(categoryCounts).length}
-              </span>
-              <span className="note-label">browse categories</span>
-            </div>
-            <div>
-              <span className="note-value">heuristic</span>
-              <span className="note-label">query parsing and fallback search</span>
-            </div>
-          </div>
-        </div>
-      </section>
+      <header className="topbar">
+        <p className="eyebrow">Downshift Product Discovery</p>
+        <p className="topbar-subtitle">
+          Search 4,000 home goods by product, price, rating, reviews, or category.
+        </p>
+      </header>
 
-      <section className="controls-panel" aria-label="Catalog controls">
+      <section className="search-console" aria-label="Catalog controls">
         <form
           className="search-block"
           onSubmit={(event) => {
             event.preventDefault()
             storeRecentSearch(query)
             setIsSearchFocused(false)
-            queueResultsScroll(true, 80)
           }}
         >
           <label className="field-label" htmlFor="catalog-search">
-            Search the catalog
+            Search
           </label>
           <div className="search-input-wrap">
             <input
@@ -1224,7 +1149,7 @@ function App() {
               value={query}
               onChange={(event) => {
                 setQuery(event.target.value)
-                queueResultsScroll()
+                setIsSearchFocused(true)
               }}
               onFocus={() => {
                 if (blurTimeoutRef.current) {
@@ -1262,7 +1187,12 @@ function App() {
                 }
 
                 if (event.key === 'Escape') {
+                  event.preventDefault()
+                  if (blurTimeoutRef.current) {
+                    window.clearTimeout(blurTimeoutRef.current)
+                  }
                   setIsSearchFocused(false)
+                  event.currentTarget.blur()
                 }
               }}
               placeholder="Try oak lamp, lamp under 300, or 4 stars 1000 reviews"
@@ -1274,8 +1204,7 @@ function App() {
                 className="search-clear"
                 onClick={() => {
                   setQuery('')
-                  setIsSearchFocused(true)
-                  queueResultsScroll()
+                  setIsSearchFocused(false)
                 }}
               >
                 Clear
@@ -1306,164 +1235,155 @@ function App() {
               ))}
             </div>
           ) : null}
-
-          <p className="field-help">
-            Understands phrases like “lamp under 1000”, “oak lamp best”, and
-            “at least 1000 reviews”.
-          </p>
         </form>
 
-        <div className="sort-block">
-          <label className="field-label" htmlFor="price-sort">
-            Sort
-          </label>
-          <select
-            id="price-sort"
-            value={sortBy}
-            onChange={(event) => {
-              setSortBy(event.target.value)
-              queueResultsScroll()
-            }}
-          >
-            <option value="recommended">Best match</option>
-            <option value="price-asc">Price: Low to high</option>
-            <option value="price-desc">Price: High to low</option>
-            <option value="highest-rated">Highest rated</option>
-            <option value="most-reviewed">Most reviewed</option>
-          </select>
-        </div>
-      </section>
-
-      <section className="filters-panel" aria-label="Search filters">
-        <div className="filter-group">
-          <label className="field-label" htmlFor="min-price">
-            Price
-          </label>
-          <div className="range-row">
-            <input
-              id="min-price"
-              type="number"
-              inputMode="numeric"
-              placeholder="Min"
-              value={minPrice}
+        <div className="console-controls">
+          <div className="sort-block">
+            <label className="field-label" htmlFor="price-sort">
+              Sort
+            </label>
+            <select
+              id="price-sort"
+              value={sortBy}
               onChange={(event) => {
-                setMinPrice(event.target.value)
-                queueResultsScroll()
+                setSortBy(event.target.value)
               }}
-            />
-            <input
-              type="number"
-              inputMode="numeric"
-              placeholder="Max"
-              value={maxPrice}
-              onChange={(event) => {
-                setMaxPrice(event.target.value)
-                queueResultsScroll()
-              }}
-            />
+            >
+              <option value="recommended">Best match</option>
+              <option value="price-asc">Price: Low to high</option>
+              <option value="price-desc">Price: High to low</option>
+              <option value="highest-rated">Highest rated</option>
+              <option value="most-reviewed">Most reviewed</option>
+            </select>
           </div>
-        </div>
 
-        <div className="filter-group">
-          <label className="field-label" htmlFor="min-rating">
-            Minimum rating
+          <div className="filter-group">
+            <label className="field-label" htmlFor="min-price">
+              Price
+            </label>
+            <div className="range-row">
+              <input
+                id="min-price"
+                type="number"
+                inputMode="numeric"
+                placeholder="Min"
+                value={minPrice}
+                onChange={(event) => {
+                  setMinPrice(event.target.value)
+                }}
+              />
+              <input
+                type="number"
+                inputMode="numeric"
+                placeholder="Max"
+                value={maxPrice}
+                onChange={(event) => {
+                  setMaxPrice(event.target.value)
+                }}
+              />
+            </div>
+          </div>
+
+          <div className="filter-group">
+            <label className="field-label" htmlFor="min-rating">
+              Min rating
+            </label>
+            <select
+              id="min-rating"
+              value={minRating}
+              onChange={(event) => {
+                setMinRating(event.target.value)
+              }}
+            >
+              <option value="0">Any</option>
+              <option value="4">4+ stars</option>
+              <option value="4.5">4.5+ stars</option>
+              <option value="4.8">4.8+ stars</option>
+            </select>
+          </div>
+
+          <div className="filter-group">
+            <label className="field-label" htmlFor="min-reviews">
+              Min reviews
+            </label>
+            <select
+              id="min-reviews"
+              value={minReviews}
+              onChange={(event) => {
+                setMinReviews(event.target.value)
+              }}
+            >
+              <option value="0">Any</option>
+              <option value="100">100+</option>
+              <option value="500">500+</option>
+              <option value="1000">1000+</option>
+            </select>
+          </div>
+
+          <label className="stock-toggle">
+            <input
+              type="checkbox"
+              checked={inStockOnly}
+              onChange={(event) => {
+                setInStockOnly(event.target.checked)
+              }}
+            />
+            <span>In stock</span>
           </label>
-          <select
-            id="min-rating"
-            value={minRating}
-            onChange={(event) => {
-              setMinRating(event.target.value)
-              queueResultsScroll()
-            }}
-          >
-            <option value="0">Any rating</option>
-            <option value="4">4+ stars</option>
-            <option value="4.5">4.5+ stars</option>
-            <option value="4.8">4.8+ stars</option>
-          </select>
-        </div>
 
-        <div className="filter-group">
-          <label className="field-label" htmlFor="min-reviews">
-            Minimum reviews
-          </label>
-          <select
-            id="min-reviews"
-            value={minReviews}
-            onChange={(event) => {
-              setMinReviews(event.target.value)
-              queueResultsScroll()
-            }}
-          >
-            <option value="0">Any volume</option>
-            <option value="100">100+</option>
-            <option value="500">500+</option>
-            <option value="1000">1000+</option>
-          </select>
-        </div>
-
-        <label className="stock-toggle">
-          <input
-            type="checkbox"
-            checked={inStockOnly}
-            onChange={(event) => {
-              setInStockOnly(event.target.checked)
-              queueResultsScroll()
-            }}
-          />
-          <span>In stock only</span>
-        </label>
-
-        <button
-          type="button"
-          className="secondary-button"
-          onClick={clearAllFilters}
-        >
-          Clear filters
-        </button>
-      </section>
-
-      <section className="chip-panel" aria-label="Filter by category">
-        {categoriesWithCounts.map((category) => (
           <button
-            key={category.label}
             type="button"
-            className={
-              selectedCategory === category.label ? 'chip is-active' : 'chip'
-            }
+            className="secondary-button"
             onClick={() => {
-              setSelectedCategory(category.label)
-              queueResultsScroll()
+              clearAllFilters()
+              setIsSearchFocused(false)
             }}
           >
-            <span>{category.label}</span>
-            <span className="chip-count">{category.count}</span>
+            Clear filters
           </button>
-        ))}
+        </div>
+
+        <div className="chip-row" aria-label="Filter by category">
+          {categoriesWithCounts.map((category) => (
+            <button
+              key={category.label}
+              type="button"
+              className={
+                selectedCategory === category.label ? 'chip is-active' : 'chip'
+              }
+              onClick={() => {
+                setSelectedCategory(category.label)
+              }}
+            >
+              <span>{category.label}</span>
+              <span className="chip-count">{category.count}</span>
+            </button>
+          ))}
+        </div>
+
+        {hasActiveControls ? (
+          <div className="active-bar" aria-label="Active search context">
+            <div className="active-pills">
+              {queryLabel ? <span className="active-pill">Query: {queryLabel}</span> : null}
+              {selectedCategory !== 'All' ? (
+                <span className="active-pill">Category: {selectedCategory}</span>
+              ) : null}
+              {filterSummaryParts.map((part) => (
+                <span className="active-pill" key={part}>
+                  {part}
+                </span>
+              ))}
+              {parsedQuery.intents.map((intent) => (
+                <span className="active-pill" key={intent}>
+                  Intent: {intentLabels[intent] ?? intent}
+                </span>
+              ))}
+            </div>
+          </div>
+        ) : null}
       </section>
 
-      {hasActiveControls ? (
-        <section className="active-bar" aria-label="Active search context">
-          <div className="active-pills">
-            {queryLabel ? <span className="active-pill">Query: {queryLabel}</span> : null}
-            {selectedCategory !== 'All' ? (
-              <span className="active-pill">Category: {selectedCategory}</span>
-            ) : null}
-            {filterSummaryParts.map((part) => (
-              <span className="active-pill" key={part}>
-                {part}
-              </span>
-            ))}
-            {parsedQuery.intents.map((intent) => (
-              <span className="active-pill" key={intent}>
-                Intent: {intentLabels[intent] ?? intent}
-              </span>
-            ))}
-          </div>
-        </section>
-      ) : null}
-
-      <section className="results-panel" ref={resultsRef} aria-live="polite">
+      <section className="results-panel" aria-live="polite">
         <div className="results-head">
           <div>
             <h2>Results</h2>
@@ -1492,7 +1412,6 @@ function App() {
                   className="secondary-button"
                   onClick={() => {
                     setSelectedCategory(category)
-                    queueResultsScroll()
                   }}
                 >
                   View {category} results
@@ -1504,7 +1423,6 @@ function App() {
                   className="secondary-button"
                   onClick={() => {
                     setSelectedCategory('All')
-                    queueResultsScroll()
                   }}
                 >
                   Clear {selectedCategory} filter
@@ -1559,6 +1477,22 @@ function App() {
                 </button>
               </div>
             ) : null}
+
+            <footer className="results-footer">
+              <p>Built as a focused product discovery page, not a storefront.</p>
+              <p>
+                Search reads product terms, categories, price, rating, review count, and a few
+                simple intent words.
+              </p>
+              <p>
+                Ranking leans on title and product matches first, then tags, category, and brand,
+                with description and quality signals breaking ties.
+              </p>
+              <p>
+                The tradeoff is deliberate: heuristic search is fast and explainable, while a
+                production version would add typo tolerance, analytics, and learned ranking.
+              </p>
+            </footer>
           </>
         ) : null}
       </section>
