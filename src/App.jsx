@@ -917,8 +917,11 @@ function App() {
   const [minRating, setMinRating] = useState('0')
   const [minReviews, setMinReviews] = useState('0')
   const [inStockOnly, setInStockOnly] = useState(false)
+  const [isCategoryOpen, setIsCategoryOpen] = useState(false)
+  const [isFiltersOpen, setIsFiltersOpen] = useState(false)
   const deferredQuery = useDeferredValue(query)
   const blurTimeoutRef = useRef(null)
+  const consoleRef = useRef(null)
 
   useEffect(() => {
     let cancelled = false
@@ -1027,6 +1030,20 @@ function App() {
     setHighlightedSuggestion(0)
   }, [query, selectedCategory, isSearchFocused])
 
+  useEffect(() => {
+    function handlePointerDown(event) {
+      if (consoleRef.current && !consoleRef.current.contains(event.target)) {
+        setIsCategoryOpen(false)
+        setIsFiltersOpen(false)
+      }
+    }
+
+    document.addEventListener('mousedown', handlePointerDown)
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown)
+    }
+  }, [])
+
   function storeRecentSearch(nextQuery) {
     const cleaned = cleanText(nextQuery)
 
@@ -1048,6 +1065,8 @@ function App() {
   function applySuggestion(value) {
     setQuery(value)
     setIsSearchFocused(false)
+    setIsCategoryOpen(false)
+    setIsFiltersOpen(false)
     storeRecentSearch(value)
   }
 
@@ -1061,8 +1080,28 @@ function App() {
     setInStockOnly(false)
   }
 
+  function clearSearchAndFilters() {
+    const currentScrollY = window.scrollY
+    setQuery('')
+    setIsSearchFocused(false)
+    setIsCategoryOpen(false)
+    setIsFiltersOpen(false)
+    clearAllFilters()
+    window.requestAnimationFrame(() => {
+      window.scrollTo({ top: currentScrollY, left: 0, behavior: 'auto' })
+    })
+  }
+
   const queryLabel = cleanText(query)
   const exactCategories = fallback.categories
+  const categoryButtonLabel =
+    selectedCategory === 'All' ? 'All categories' : selectedCategory
+  const detailFilterCount = [
+    effectiveFilters.minPrice != null || effectiveFilters.maxPrice != null,
+    effectiveFilters.minRating != null,
+    effectiveFilters.minReviews != null,
+    effectiveFilters.inStockOnly,
+  ].filter(Boolean).length
   const hasActiveControls =
     queryLabel ||
     selectedCategory !== 'All' ||
@@ -1123,265 +1162,305 @@ function App() {
 
   return (
     <main className="page-shell">
-      <header className="topbar">
-        <p className="eyebrow">Downshift Product Discovery</p>
-        <p className="topbar-subtitle">
-          Search 4,000 home goods by product, price, rating, reviews, or category.
-        </p>
-      </header>
+      <div className="sticky-shell" ref={consoleRef}>
+        <header className="topbar">
+          <div className="wordmark-wrap">
+            <h1 className="wordmark">Downshift</h1>
+            <p className="wordmark-subtitle">Product Discovery</p>
+          </div>
+        </header>
 
-      <section className="search-console" aria-label="Catalog controls">
-        <form
-          className="search-block"
-          onSubmit={(event) => {
-            event.preventDefault()
-            storeRecentSearch(query)
-            setIsSearchFocused(false)
-          }}
-        >
-          <label className="field-label" htmlFor="catalog-search">
-            Search
-          </label>
-          <div className="search-input-wrap">
-            <input
-              id="catalog-search"
-              type="search"
-              value={query}
-              onChange={(event) => {
-                setQuery(event.target.value)
-                setIsSearchFocused(true)
-              }}
-              onFocus={() => {
-                if (blurTimeoutRef.current) {
-                  window.clearTimeout(blurTimeoutRef.current)
-                }
-                setIsSearchFocused(true)
-              }}
-              onBlur={() => {
-                blurTimeoutRef.current = window.setTimeout(() => {
-                  setIsSearchFocused(false)
-                }, 100)
-              }}
-              onKeyDown={(event) => {
-                if (event.key === 'ArrowDown' && suggestions.length > 0) {
-                  event.preventDefault()
-                  setHighlightedSuggestion((index) =>
-                    index >= suggestions.length - 1 ? 0 : index + 1,
-                  )
-                }
-
-                if (event.key === 'ArrowUp' && suggestions.length > 0) {
-                  event.preventDefault()
-                  setHighlightedSuggestion((index) =>
-                    index <= 0 ? suggestions.length - 1 : index - 1,
-                  )
-                }
-
-                if (event.key === 'Enter' && isSearchFocused && suggestions.length > 0) {
-                  const selectedSuggestion = suggestions[highlightedSuggestion]
-
-                  if (selectedSuggestion) {
-                    event.preventDefault()
-                    applySuggestion(selectedSuggestion.value)
-                  }
-                }
-
-                if (event.key === 'Escape') {
-                  event.preventDefault()
+        <section className="search-console" aria-label="Catalog controls">
+          <form
+            className="search-block"
+            onSubmit={(event) => {
+              event.preventDefault()
+              storeRecentSearch(query)
+              setIsSearchFocused(false)
+              setIsCategoryOpen(false)
+              setIsFiltersOpen(false)
+            }}
+          >
+            <label className="field-label" htmlFor="catalog-search">
+              Search
+            </label>
+            <div className="search-input-wrap">
+              <input
+                id="catalog-search"
+                type="search"
+                value={query}
+                onChange={(event) => {
+                  setQuery(event.target.value)
+                  setIsSearchFocused(true)
+                }}
+                onFocus={() => {
                   if (blurTimeoutRef.current) {
                     window.clearTimeout(blurTimeoutRef.current)
                   }
-                  setIsSearchFocused(false)
-                  event.currentTarget.blur()
-                }
-              }}
-              placeholder="Try oak lamp, lamp under 300, or 4 stars 1000 reviews"
-              autoComplete="off"
-            />
-            {query ? (
+                  setIsSearchFocused(true)
+                }}
+                onBlur={() => {
+                  blurTimeoutRef.current = window.setTimeout(() => {
+                    setIsSearchFocused(false)
+                  }, 100)
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === 'ArrowDown' && suggestions.length > 0) {
+                    event.preventDefault()
+                    setHighlightedSuggestion((index) =>
+                      index >= suggestions.length - 1 ? 0 : index + 1,
+                    )
+                  }
+
+                  if (event.key === 'ArrowUp' && suggestions.length > 0) {
+                    event.preventDefault()
+                    setHighlightedSuggestion((index) =>
+                      index <= 0 ? suggestions.length - 1 : index - 1,
+                    )
+                  }
+
+                  if (event.key === 'Enter' && isSearchFocused && suggestions.length > 0) {
+                    const selectedSuggestion = suggestions[highlightedSuggestion]
+
+                    if (selectedSuggestion) {
+                      event.preventDefault()
+                      applySuggestion(selectedSuggestion.value)
+                    }
+                  }
+
+                  if (event.key === 'Escape') {
+                    event.preventDefault()
+                    if (blurTimeoutRef.current) {
+                      window.clearTimeout(blurTimeoutRef.current)
+                    }
+                    setIsSearchFocused(false)
+                    setIsCategoryOpen(false)
+                    setIsFiltersOpen(false)
+                    event.currentTarget.blur()
+                  }
+                }}
+                placeholder="Try oak lamp, lamp under 300, or 4 stars 1000 reviews"
+                autoComplete="off"
+              />
+            </div>
+
+            {isSearchFocused && suggestions.length > 0 ? (
+              <div className="suggestions-popover" role="listbox">
+                {suggestions.map((suggestion, index) => (
+                  <button
+                    key={`${suggestion.label}-${suggestion.value}`}
+                    type="button"
+                    className={
+                      index === highlightedSuggestion
+                        ? 'suggestion-row is-highlighted'
+                        : 'suggestion-row'
+                    }
+                    onMouseDown={(event) => {
+                      event.preventDefault()
+                      applySuggestion(suggestion.value)
+                    }}
+                    onMouseEnter={() => setHighlightedSuggestion(index)}
+                  >
+                    <span>{suggestion.value}</span>
+                    <span className="suggestion-label">{suggestion.label}</span>
+                  </button>
+                ))}
+              </div>
+            ) : null}
+          </form>
+
+          <div className="console-controls">
+            <div className="sort-block compact-field">
+              <label className="field-label" htmlFor="price-sort">
+                Sort
+              </label>
+              <select
+                id="price-sort"
+                value={sortBy}
+                onChange={(event) => {
+                  setSortBy(event.target.value)
+                }}
+              >
+                <option value="recommended">Best match</option>
+                <option value="price-asc">Price: Low to high</option>
+                <option value="price-desc">Price: High to low</option>
+                <option value="highest-rated">Highest rated</option>
+                <option value="most-reviewed">Most reviewed</option>
+              </select>
+            </div>
+
+            <div className="menu-block">
+              <span className="field-label">Category</span>
               <button
                 type="button"
-                className="search-clear"
+                className={isCategoryOpen ? 'toolbar-button is-open' : 'toolbar-button'}
                 onClick={() => {
-                  setQuery('')
+                  setIsCategoryOpen((open) => !open)
+                  setIsFiltersOpen(false)
                   setIsSearchFocused(false)
                 }}
               >
-                Clear
+                <span>{categoryButtonLabel}</span>
+                <span className="toolbar-count">{selectedCategory === 'All' ? 'All' : '1'}</span>
               </button>
+
+              {isCategoryOpen ? (
+                <div className="menu-popover category-popover">
+                  <div className="popover-chip-grid" aria-label="Filter by category">
+                    {categoriesWithCounts.map((category) => (
+                      <button
+                        key={category.label}
+                        type="button"
+                        className={
+                          selectedCategory === category.label ? 'chip is-active' : 'chip'
+                        }
+                        onClick={() => {
+                          setSelectedCategory(category.label)
+                          setIsCategoryOpen(false)
+                        }}
+                      >
+                        <span>{category.label}</span>
+                        <span className="chip-count">{category.count}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+            </div>
+
+            <div className="menu-block">
+              <span className="field-label">Filters</span>
+              <button
+                type="button"
+                className={isFiltersOpen ? 'toolbar-button is-open' : 'toolbar-button'}
+                onClick={() => {
+                  setIsFiltersOpen((open) => !open)
+                  setIsCategoryOpen(false)
+                  setIsSearchFocused(false)
+                }}
+              >
+                <span>Filters</span>
+                <span className="toolbar-count">{detailFilterCount}</span>
+              </button>
+
+              {isFiltersOpen ? (
+                <div className="menu-popover filters-popover">
+                  <div className="filter-grid">
+                    <div className="filter-group">
+                      <label className="field-label" htmlFor="min-price">
+                        Price
+                      </label>
+                      <div className="range-row">
+                        <input
+                          id="min-price"
+                          type="number"
+                          inputMode="numeric"
+                          placeholder="Min"
+                          value={minPrice}
+                          onChange={(event) => {
+                            setMinPrice(event.target.value)
+                          }}
+                        />
+                        <input
+                          type="number"
+                          inputMode="numeric"
+                          placeholder="Max"
+                          value={maxPrice}
+                          onChange={(event) => {
+                            setMaxPrice(event.target.value)
+                          }}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="filter-group compact-field">
+                      <label className="field-label" htmlFor="min-rating">
+                        Min rating
+                      </label>
+                      <select
+                        id="min-rating"
+                        value={minRating}
+                        onChange={(event) => {
+                          setMinRating(event.target.value)
+                        }}
+                      >
+                        <option value="0">Any</option>
+                        <option value="4">4+ stars</option>
+                        <option value="4.5">4.5+ stars</option>
+                        <option value="4.8">4.8+ stars</option>
+                      </select>
+                    </div>
+
+                    <div className="filter-group compact-field">
+                      <label className="field-label" htmlFor="min-reviews">
+                        Min reviews
+                      </label>
+                      <select
+                        id="min-reviews"
+                        value={minReviews}
+                        onChange={(event) => {
+                          setMinReviews(event.target.value)
+                        }}
+                      >
+                        <option value="0">Any</option>
+                        <option value="100">100+</option>
+                        <option value="500">500+</option>
+                        <option value="1000">1000+</option>
+                      </select>
+                    </div>
+
+                    <label className="stock-toggle filter-stock-toggle">
+                      <input
+                        type="checkbox"
+                        checked={inStockOnly}
+                        onChange={(event) => {
+                          setInStockOnly(event.target.checked)
+                        }}
+                      />
+                      <span>In stock only</span>
+                    </label>
+                  </div>
+                </div>
+              ) : null}
+            </div>
+
+            <button
+              type="button"
+              className="secondary-button console-clear"
+              onMouseDown={(event) => {
+                event.preventDefault()
+              }}
+              onClick={clearSearchAndFilters}
+            >
+              Clear
+            </button>
+          </div>
+
+          <div
+            className={hasActiveControls ? 'active-bar' : 'active-bar is-empty'}
+            aria-label="Active search context"
+          >
+            {hasActiveControls ? (
+              <div className="active-pills">
+                {queryLabel ? <span className="active-pill">Query: {queryLabel}</span> : null}
+                {selectedCategory !== 'All' ? (
+                  <span className="active-pill">Category: {selectedCategory}</span>
+                ) : null}
+                {filterSummaryParts.map((part) => (
+                  <span className="active-pill" key={part}>
+                    {part}
+                  </span>
+                ))}
+                {parsedQuery.intents.map((intent) => (
+                  <span className="active-pill" key={intent}>
+                    {intentLabels[intent] ?? intent}
+                  </span>
+                ))}
+              </div>
             ) : null}
           </div>
-
-          {isSearchFocused && suggestions.length > 0 ? (
-            <div className="suggestions-popover" role="listbox">
-              {suggestions.map((suggestion, index) => (
-                <button
-                  key={`${suggestion.label}-${suggestion.value}`}
-                  type="button"
-                  className={
-                    index === highlightedSuggestion
-                      ? 'suggestion-row is-highlighted'
-                      : 'suggestion-row'
-                  }
-                  onMouseDown={(event) => {
-                    event.preventDefault()
-                    applySuggestion(suggestion.value)
-                  }}
-                  onMouseEnter={() => setHighlightedSuggestion(index)}
-                >
-                  <span>{suggestion.value}</span>
-                  <span className="suggestion-label">{suggestion.label}</span>
-                </button>
-              ))}
-            </div>
-          ) : null}
-        </form>
-
-        <div className="console-controls">
-          <div className="sort-block">
-            <label className="field-label" htmlFor="price-sort">
-              Sort
-            </label>
-            <select
-              id="price-sort"
-              value={sortBy}
-              onChange={(event) => {
-                setSortBy(event.target.value)
-              }}
-            >
-              <option value="recommended">Best match</option>
-              <option value="price-asc">Price: Low to high</option>
-              <option value="price-desc">Price: High to low</option>
-              <option value="highest-rated">Highest rated</option>
-              <option value="most-reviewed">Most reviewed</option>
-            </select>
-          </div>
-
-          <div className="filter-group">
-            <label className="field-label" htmlFor="min-price">
-              Price
-            </label>
-            <div className="range-row">
-              <input
-                id="min-price"
-                type="number"
-                inputMode="numeric"
-                placeholder="Min"
-                value={minPrice}
-                onChange={(event) => {
-                  setMinPrice(event.target.value)
-                }}
-              />
-              <input
-                type="number"
-                inputMode="numeric"
-                placeholder="Max"
-                value={maxPrice}
-                onChange={(event) => {
-                  setMaxPrice(event.target.value)
-                }}
-              />
-            </div>
-          </div>
-
-          <div className="filter-group">
-            <label className="field-label" htmlFor="min-rating">
-              Min rating
-            </label>
-            <select
-              id="min-rating"
-              value={minRating}
-              onChange={(event) => {
-                setMinRating(event.target.value)
-              }}
-            >
-              <option value="0">Any</option>
-              <option value="4">4+ stars</option>
-              <option value="4.5">4.5+ stars</option>
-              <option value="4.8">4.8+ stars</option>
-            </select>
-          </div>
-
-          <div className="filter-group">
-            <label className="field-label" htmlFor="min-reviews">
-              Min reviews
-            </label>
-            <select
-              id="min-reviews"
-              value={minReviews}
-              onChange={(event) => {
-                setMinReviews(event.target.value)
-              }}
-            >
-              <option value="0">Any</option>
-              <option value="100">100+</option>
-              <option value="500">500+</option>
-              <option value="1000">1000+</option>
-            </select>
-          </div>
-
-          <label className="stock-toggle">
-            <input
-              type="checkbox"
-              checked={inStockOnly}
-              onChange={(event) => {
-                setInStockOnly(event.target.checked)
-              }}
-            />
-            <span>In stock</span>
-          </label>
-
-          <button
-            type="button"
-            className="secondary-button"
-            onClick={() => {
-              clearAllFilters()
-              setIsSearchFocused(false)
-            }}
-          >
-            Clear filters
-          </button>
-        </div>
-
-        <div className="chip-row" aria-label="Filter by category">
-          {categoriesWithCounts.map((category) => (
-            <button
-              key={category.label}
-              type="button"
-              className={
-                selectedCategory === category.label ? 'chip is-active' : 'chip'
-              }
-              onClick={() => {
-                setSelectedCategory(category.label)
-              }}
-            >
-              <span>{category.label}</span>
-              <span className="chip-count">{category.count}</span>
-            </button>
-          ))}
-        </div>
-
-        {hasActiveControls ? (
-          <div className="active-bar" aria-label="Active search context">
-            <div className="active-pills">
-              {queryLabel ? <span className="active-pill">Query: {queryLabel}</span> : null}
-              {selectedCategory !== 'All' ? (
-                <span className="active-pill">Category: {selectedCategory}</span>
-              ) : null}
-              {filterSummaryParts.map((part) => (
-                <span className="active-pill" key={part}>
-                  {part}
-                </span>
-              ))}
-              {parsedQuery.intents.map((intent) => (
-                <span className="active-pill" key={intent}>
-                  Intent: {intentLabels[intent] ?? intent}
-                </span>
-              ))}
-            </div>
-          </div>
-        ) : null}
-      </section>
+        </section>
+      </div>
 
       <section className="results-panel" aria-live="polite">
         <div className="results-head">
@@ -1479,18 +1558,9 @@ function App() {
             ) : null}
 
             <footer className="results-footer">
-              <p>Built as a focused product discovery page, not a storefront.</p>
               <p>
-                Search reads product terms, categories, price, rating, review count, and a few
-                simple intent words.
-              </p>
-              <p>
-                Ranking leans on title and product matches first, then tags, category, and brand,
-                with description and quality signals breaking ties.
-              </p>
-              <p>
-                The tradeoff is deliberate: heuristic search is fast and explainable, while a
-                production version would add typo tolerance, analytics, and learned ranking.
+                Built as a focused product discovery page. Search understands product terms,
+                price, ratings, reviews, and category.
               </p>
             </footer>
           </>
