@@ -1,0 +1,96 @@
+:root {
+  --color-ink: #24180e;
+  --color-text: #564534;
+  --color-muted: #796752;
+  --color-page: #f4ede4;
+  --color-panel: rgba(255, 250, 242, 0.84);
+  --font-body:
+    "Avenir Next", "Segoe UI", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --font-display:
+    "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+
+  font-family: var(--font-body);
+  line-height: 1.5;
+  font-weight: 400;
+  color: var(--color-text);
+  background:
+    radial-gradient(circle at top, rgba(220, 197, 166, 0.42), transparent 28%),
+    linear-gradient(180deg, #f8f1e7, #f1e7d9 45%, #efe4d4);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button {
+  color: inherit;
+}
+
+img {
+  max-width: 100%;
+}
+
+#root {
+  min-height: 100vh;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+h1,
+h2,
+h3 {
+  color: var(--color-ink);
+  font-family: var(--font-display);
+  line-height: 1.05;
+}
+
+h1 {
+  font-size: clamp(2.8rem, 5vw, 4.9rem);
+  letter-spacing: -0.05em;
+  margin-bottom: 18px;
+}
+
+h2 {
+  font-size: clamp(1.8rem, 2vw, 2.35rem);
+  letter-spacing: -0.04em;
+  margin-bottom: 8px;
+}
+
+h3 {
+  font-size: 1.3rem;
+  letter-spacing: -0.03em;
+}
+
+a {
+  color: inherit;
+}
+
+input::placeholder {
+  color: #9e8b74;
+}
